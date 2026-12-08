@@ -123,7 +123,8 @@
 				"          raw_constructor_id = toString(constructorId),",
 				"          raw_points = toString(points),",
 				"          quarantine_reason = 'Invalid key or negative points in bronze.results',",
-				"          source_file = 'results.csv') ~> derivedColumnQuarantine",
+				"          source_file = 'results.csv',",
+				"          rejected_at = currentUTC()) ~> derivedColumnQuarantine",
 				"aggregate1 sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     input(",
@@ -166,7 +167,7 @@
 				"          fastest_lap_speed_kph,",
 				"          status_id",
 				"     )) ~> sink1",
-				"derivedColumnQuarantine sink(allowSchemaDrift: true,",
+				"derivedColumnQuarantine sink(allowSchemaDrift: false,",
 				"     validateSchema: false,",
 				"     input(",
 				"          quarantine_id as long,",
@@ -194,7 +195,8 @@
 				"          raw_constructor_id,",
 				"          raw_points,",
 				"          quarantine_reason,",
-				"          source_file",
+				"          source_file,",
+				"          rejected_at",
 				"     )) ~> sink2"
 			]
 		}
