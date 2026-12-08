@@ -1,0 +1,89 @@
+{
+	"name": "df_silver_constructors",
+	"properties": {
+		"folder": {
+			"name": "df_silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "dw_bronze_constructors_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dw_silver_constructors_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn1"
+				},
+				{
+					"name": "derivedColumn2"
+				},
+				{
+					"name": "split1"
+				},
+				{
+					"name": "aggregate1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          constructorId as string,",
+				"          constructorRef as string,",
+				"          name as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source1 derive(constructorId = iif(trim(constructorId) == '' || trim(constructorId) == '\\\\N', toString(null()), trim(constructorId)),",
+				"          constructor_ref = iif(trim(constructorRef) == '' || trim(constructorRef) == '\\\\N', toString(null()), trim(constructorRef)),",
+				"          constructor_name = iif(trim(name) == '' || trim(name) == '\\\\N', toString(null()), trim(name)),",
+				"          nationality = iif(trim(nationality) == '' || trim(nationality) == '\\\\N', 'Unknown', trim(nationality))) ~> derivedColumn1",
+				"derivedColumn1 derive(constructor_id = toInteger(constructorId)) ~> derivedColumn2",
+				"derivedColumn2 split(!isNull(constructor_id) && !isNull(constructor_ref) && !isNull(constructor_name),",
+				"     disjoint: false) ~> split1@(validos, rechazados)",
+				"split1@validos aggregate(groupBy(constructor_id),",
+				"     constructor_ref = first(constructor_ref),",
+				"          constructor_name = first(constructor_name),",
+				"          nationality = first(nationality)) ~> aggregate1",
+				"aggregate1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          constructor_id as integer,",
+				"          constructor_ref as string,",
+				"          constructor_name as string,",
+				"          nationality as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          constructor_id,",
+				"          constructor_ref,",
+				"          constructor_name,",
+				"          nationality",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}

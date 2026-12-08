@@ -1,0 +1,115 @@
+{
+	"name": "df_silver_drivers",
+	"properties": {
+		"folder": {
+			"name": "df_silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "dw_bronze_drivers_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dw_silver_drivers_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn1"
+				},
+				{
+					"name": "derivedColumn2"
+				},
+				{
+					"name": "split1"
+				},
+				{
+					"name": "aggregate1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          driverId as string,",
+				"          driverRef as string,",
+				"          number as string,",
+				"          code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source1 derive(driverId = iif(trim(driverId) == '' || trim(driverId) == '\\\\N', toString(null()), trim(driverId)),",
+				"          driver_ref = iif(trim(driverRef) == '' || trim(driverRef) == '\\\\N', toString(null()), trim(driverRef)),",
+				"          number = iif(trim(number) == '' || trim(number) == '\\\\N', toString(null()), trim(number)),",
+				"          driver_code = iif(trim(code) == '' || trim(code) == '\\\\N', toString(null()), upper(trim(code))),",
+				"          forename = iif(trim(forename) == '' || trim(forename) == '\\\\N', toString(null()), trim(forename)),",
+				"          surname = iif(trim(surname) == '' || trim(surname) == '\\\\N', toString(null()), trim(surname)),",
+				"          full_name = concat(trim(forename), ' ', trim(surname)),",
+				"          dob = iif(trim(dob) == '' || trim(dob) == '\\\\N', toString(null()), trim(dob)),",
+				"          nationality = iif(trim(nationality) == '' || trim(nationality) == '\\\\N', 'Unknown', trim(nationality))) ~> derivedColumn1",
+				"derivedColumn1 derive(driver_id = toInteger(driverId),",
+				"          permanent_number = toShort(number),",
+				"          dob = toDate(dob, 'yyyy-MM-dd')) ~> derivedColumn2",
+				"derivedColumn2 split(!isNull(driver_id) && !isNull(driver_ref) && !isNull(forename) && !isNull(surname),",
+				"     disjoint: false) ~> split1@(validos, rechazados)",
+				"split1@validos aggregate(groupBy(driver_id),",
+				"     driver_ref = first(driver_ref),",
+				"          permanent_number = first(permanent_number),",
+				"          driver_code = first(driver_code),",
+				"          forename = first(forename),",
+				"          surname = first(surname),",
+				"          full_name = first(full_name),",
+				"          dob = first(dob),",
+				"          nationality = first(nationality)) ~> aggregate1",
+				"aggregate1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          driver_id as integer,",
+				"          driver_ref as string,",
+				"          permanent_number as integer,",
+				"          driver_code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          full_name as string,",
+				"          dob as date,",
+				"          nationality as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          driver_id,",
+				"          driver_ref,",
+				"          permanent_number,",
+				"          driver_code,",
+				"          forename,",
+				"          surname,",
+				"          full_name,",
+				"          dob,",
+				"          nationality",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}
