@@ -1,0 +1,99 @@
+{
+	"name": "df_gold_fact_lap_times",
+	"properties": {
+		"folder": {
+			"name": "df_gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "dw_silver_lap_times_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dw_gold_fact_lap_times_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          lap_number as short,",
+				"          lap_position as short,",
+				"          lap_time_ms as integer,",
+				"          lap_time_sec as decimal(8,3)",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT CAST(dr.race_sk AS INT) AS race_sk, CAST(CONVERT(VARCHAR(8), sr.race_date, 112) AS INT) AS date_sk, CAST(dd.driver_sk AS INT) AS driver_sk, CAST(dc.constructor_sk AS INT) AS constructor_sk, CAST(dci.circuit_sk AS INT) AS circuit_sk, CAST(l.lap_number AS SMALLINT) AS lap_number, CAST(l.lap_position AS SMALLINT) AS lap_position, CAST(l.lap_time_ms AS INT) AS lap_time_ms, CAST(l.lap_time_sec AS DECIMAL(8,3)) AS lap_time_sec FROM silver.lap_times l INNER JOIN silver.races sr ON l.race_id = sr.race_id INNER JOIN (SELECT race_id, driver_id, MIN(constructor_id) AS constructor_id FROM silver.results GROUP BY race_id, driver_id) res ON l.race_id = res.race_id AND l.driver_id = res.driver_id INNER JOIN gold.dim_race dr ON l.race_id = dr.race_id INNER JOIN gold.dim_driver dd ON l.driver_id = dd.driver_id INNER JOIN gold.dim_constructor dc ON res.constructor_id = dc.constructor_id INNER JOIN gold.dim_circuit dci ON sr.circuit_id = dci.circuit_id',",
+				"     format: 'query') ~> source1",
+				"source1 select(mapColumn(",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          lap_number,",
+				"          lap_position,",
+				"          lap_time_ms,",
+				"          lap_time_sec",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          lap_time_sk as long,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          lap_number as integer,",
+				"          lap_position as integer,",
+				"          lap_time_ms as integer,",
+				"          lap_time_sec as decimal(8,3),",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          lap_number,",
+				"          lap_position,",
+				"          lap_time_ms,",
+				"          lap_time_sec",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}

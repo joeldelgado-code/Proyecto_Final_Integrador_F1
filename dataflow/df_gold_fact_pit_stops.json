@@ -1,0 +1,99 @@
+{
+	"name": "df_gold_fact_pit_stops",
+	"properties": {
+		"folder": {
+			"name": "df_gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "dw_silver_pit_stops_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dw_gold_fact_pit_stops_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          stop_number as short,",
+				"          lap_number as short,",
+				"          duration_ms as integer,",
+				"          duration_sec as decimal(8,3)",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT CAST(dr.race_sk AS INT) AS race_sk, CAST(CONVERT(VARCHAR(8), sr.race_date, 112) AS INT) AS date_sk, CAST(dd.driver_sk AS INT) AS driver_sk, CAST(dc.constructor_sk AS INT) AS constructor_sk, CAST(dci.circuit_sk AS INT) AS circuit_sk, CAST(p.stop_number AS TINYINT) AS stop_number, CAST(p.lap_number AS SMALLINT) AS lap_number, CAST(p.duration_ms AS INT) AS duration_ms, CAST(p.duration_sec AS DECIMAL(8,3)) AS duration_sec FROM silver.pit_stops p INNER JOIN silver.races sr ON p.race_id = sr.race_id INNER JOIN (SELECT race_id, driver_id, MIN(constructor_id) AS constructor_id FROM silver.results GROUP BY race_id, driver_id) res ON p.race_id = res.race_id AND p.driver_id = res.driver_id INNER JOIN gold.dim_race dr ON p.race_id = dr.race_id INNER JOIN gold.dim_driver dd ON p.driver_id = dd.driver_id INNER JOIN gold.dim_constructor dc ON res.constructor_id = dc.constructor_id INNER JOIN gold.dim_circuit dci ON sr.circuit_id = dci.circuit_id',",
+				"     format: 'query') ~> source1",
+				"source1 select(mapColumn(",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          stop_number,",
+				"          lap_number,",
+				"          duration_ms,",
+				"          duration_sec",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          pit_stop_sk as long,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          stop_number as integer,",
+				"          lap_number as integer,",
+				"          duration_ms as integer,",
+				"          duration_sec as decimal(8,3),",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          stop_number,",
+				"          lap_number,",
+				"          duration_ms,",
+				"          duration_sec",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}

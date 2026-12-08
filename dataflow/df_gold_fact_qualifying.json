@@ -1,0 +1,123 @@
+{
+	"name": "df_gold_fact_qualifying",
+	"properties": {
+		"folder": {
+			"name": "df_gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "dw_silver_qualifying_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dw_gold_fact_qualifying_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          qualify_id as integer,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          car_number as short,",
+				"          qualifying_position as short,",
+				"          q1_ms as integer,",
+				"          q2_ms as integer,",
+				"          q3_ms as integer,",
+				"          best_qualifying_ms as integer,",
+				"          reached_q2 as short,",
+				"          reached_q3 as short,",
+				"          is_pole_position as short",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT CAST(q.qualify_id AS INT) AS qualify_id, CAST(dr.race_sk AS INT) AS race_sk, CAST(CONVERT(VARCHAR(8), sr.race_date, 112) AS INT) AS date_sk, CAST(dd.driver_sk AS INT) AS driver_sk, CAST(dc.constructor_sk AS INT) AS constructor_sk, CAST(dci.circuit_sk AS INT) AS circuit_sk, CAST(q.car_number AS SMALLINT) AS car_number, CAST(q.qualifying_position AS SMALLINT) AS qualifying_position, CAST(CASE WHEN q.q1_ms > 0 THEN q.q1_ms ELSE NULL END AS INT) AS q1_ms, CAST(CASE WHEN q.q2_ms > 0 THEN q.q2_ms ELSE NULL END AS INT) AS q2_ms, CAST(CASE WHEN q.q3_ms > 0 THEN q.q3_ms ELSE NULL END AS INT) AS q3_ms, CAST((SELECT MIN(v) FROM (VALUES (CASE WHEN q.q1_ms > 0 THEN q.q1_ms END), (CASE WHEN q.q2_ms > 0 THEN q.q2_ms END), (CASE WHEN q.q3_ms > 0 THEN q.q3_ms END)) AS t(v)) AS INT) AS best_qualifying_ms, CAST(CASE WHEN q.q2_ms > 0 THEN 1 ELSE 0 END AS TINYINT) AS reached_q2, CAST(CASE WHEN q.q3_ms > 0 THEN 1 ELSE 0 END AS TINYINT) AS reached_q3, CAST(CASE WHEN q.qualifying_position = 1 THEN 1 ELSE 0 END AS TINYINT) AS is_pole_position FROM silver.qualifying q INNER JOIN silver.races sr ON q.race_id = sr.race_id INNER JOIN gold.dim_race dr ON q.race_id = dr.race_id INNER JOIN gold.dim_driver dd ON q.driver_id = dd.driver_id INNER JOIN gold.dim_constructor dc ON q.constructor_id = dc.constructor_id INNER JOIN gold.dim_circuit dci ON sr.circuit_id = dci.circuit_id',",
+				"     format: 'query') ~> source1",
+				"source1 select(mapColumn(",
+				"          qualify_id,",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          car_number,",
+				"          qualifying_position,",
+				"          q1_ms,",
+				"          q2_ms,",
+				"          q3_ms,",
+				"          best_qualifying_ms,",
+				"          reached_q2,",
+				"          reached_q3,",
+				"          is_pole_position",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          qualifying_sk as long,",
+				"          qualify_id as integer,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          car_number as integer,",
+				"          qualifying_position as integer,",
+				"          q1_ms as integer,",
+				"          q2_ms as integer,",
+				"          q3_ms as integer,",
+				"          best_qualifying_ms as integer,",
+				"          reached_q2 as integer,",
+				"          reached_q3 as integer,",
+				"          is_pole_position as integer,",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          qualify_id,",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          car_number,",
+				"          qualifying_position,",
+				"          q1_ms,",
+				"          q2_ms,",
+				"          q3_ms,",
+				"          best_qualifying_ms,",
+				"          reached_q2,",
+				"          reached_q3,",
+				"          is_pole_position",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}

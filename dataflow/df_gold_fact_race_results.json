@@ -1,0 +1,143 @@
+{
+	"name": "df_gold_fact_race_results",
+	"properties": {
+		"folder": {
+			"name": "df_gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "dw_silver_results_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dw_gold_fact_race_results_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          result_id as integer,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          status_sk as integer,",
+				"          grid_position as short,",
+				"          final_position as short,",
+				"          position_order as short,",
+				"          points as decimal(6,2),",
+				"          laps_completed as short,",
+				"          race_time_ms as long,",
+				"          fastest_lap_ms as integer,",
+				"          fastest_lap_speed_kph as decimal(6,3),",
+				"          is_win as short,",
+				"          is_podium as short,",
+				"          is_dnf as short,",
+				"          positions_gained as short,",
+				"          driver_age_at_race as decimal(4,1)",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT CAST(r.result_id AS INT) AS result_id, CAST(dr.race_sk AS INT) AS race_sk, CAST(CONVERT(VARCHAR(8), sr.race_date, 112) AS INT) AS date_sk, CAST(dd.driver_sk AS INT) AS driver_sk, CAST(dc.constructor_sk AS INT) AS constructor_sk, CAST(dci.circuit_sk AS INT) AS circuit_sk, CAST(ds.status_sk AS INT) AS status_sk, CAST(r.grid_position AS SMALLINT) AS grid_position, CAST(r.final_position AS SMALLINT) AS final_position, CAST(r.position_order AS SMALLINT) AS position_order, CAST(r.points AS DECIMAL(6,2)) AS points, CAST(r.laps_completed AS SMALLINT) AS laps_completed, CAST(r.race_time_ms AS BIGINT) AS race_time_ms, CAST(r.fastest_lap_ms AS INT) AS fastest_lap_ms, CAST(r.fastest_lap_speed_kph AS DECIMAL(6,3)) AS fastest_lap_speed_kph, CAST(CASE WHEN r.final_position = 1 THEN 1 ELSE 0 END AS TINYINT) AS is_win, CAST(CASE WHEN r.final_position BETWEEN 1 AND 3 THEN 1 ELSE 0 END AS TINYINT) AS is_podium, CAST(CASE WHEN ds.is_finished_flag = 0 THEN 1 ELSE 0 END AS TINYINT) AS is_dnf, CAST(CASE WHEN r.grid_position > 0 AND r.final_position IS NOT NULL THEN r.grid_position - r.final_position ELSE NULL END AS SMALLINT) AS positions_gained, CAST(CASE WHEN dd.dob IS NOT NULL THEN ROUND(DATEDIFF(DAY, dd.dob, sr.race_date) / 365.25, 1) ELSE NULL END AS DECIMAL(4,1)) AS driver_age_at_race FROM silver.results r INNER JOIN silver.races sr ON r.race_id = sr.race_id INNER JOIN gold.dim_race dr ON r.race_id = dr.race_id INNER JOIN gold.dim_driver dd ON r.driver_id = dd.driver_id INNER JOIN gold.dim_constructor dc ON r.constructor_id = dc.constructor_id INNER JOIN gold.dim_circuit dci ON sr.circuit_id = dci.circuit_id INNER JOIN gold.dim_status ds ON r.status_id = ds.status_id',",
+				"     format: 'query') ~> source1",
+				"source1 select(mapColumn(",
+				"          result_id,",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          status_sk,",
+				"          grid_position,",
+				"          final_position,",
+				"          position_order,",
+				"          points,",
+				"          laps_completed,",
+				"          race_time_ms,",
+				"          fastest_lap_ms,",
+				"          fastest_lap_speed_kph,",
+				"          is_win,",
+				"          is_podium,",
+				"          is_dnf,",
+				"          positions_gained,",
+				"          driver_age_at_race",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          result_sk as long,",
+				"          result_id as integer,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          status_sk as integer,",
+				"          grid_position as integer,",
+				"          final_position as integer,",
+				"          position_order as integer,",
+				"          points as decimal(6,2),",
+				"          laps_completed as integer,",
+				"          race_time_ms as long,",
+				"          fastest_lap_ms as integer,",
+				"          fastest_lap_speed_kph as decimal(6,3),",
+				"          is_win as integer,",
+				"          is_podium as integer,",
+				"          is_dnf as integer,",
+				"          positions_gained as integer,",
+				"          driver_age_at_race as decimal(4,1),",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          result_id,",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          status_sk,",
+				"          grid_position,",
+				"          final_position,",
+				"          position_order,",
+				"          points,",
+				"          laps_completed,",
+				"          race_time_ms,",
+				"          fastest_lap_ms,",
+				"          fastest_lap_speed_kph,",
+				"          is_win,",
+				"          is_podium,",
+				"          is_dnf,",
+				"          positions_gained,",
+				"          driver_age_at_race",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}
