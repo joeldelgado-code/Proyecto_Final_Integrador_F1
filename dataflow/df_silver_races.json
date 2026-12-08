@@ -1,0 +1,118 @@
+{
+	"name": "df_silver_races",
+	"properties": {
+		"folder": {
+			"name": "df_silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "dw_bronze_races_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dw_silver_races_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn1"
+				},
+				{
+					"name": "derivedColumn2"
+				},
+				{
+					"name": "split1"
+				},
+				{
+					"name": "aggregate1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          raceId as string,",
+				"          year as string,",
+				"          round as string,",
+				"          circuitId as string,",
+				"          name as string,",
+				"          date as string,",
+				"          time as string,",
+				"          url as string,",
+				"          fp1_date as string,",
+				"          fp1_time as string,",
+				"          fp2_date as string,",
+				"          fp2_time as string,",
+				"          fp3_date as string,",
+				"          fp3_time as string,",
+				"          quali_date as string,",
+				"          quali_time as string,",
+				"          sprint_date as string,",
+				"          sprint_time as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source1 derive(raceId = iif(trim(raceId) == '' || trim(raceId) == '\\\\N', toString(null()), trim(raceId)),",
+				"          year = iif(trim(year) == '' || trim(year) == '\\\\N', toString(null()), trim(year)),",
+				"          round = iif(trim(round) == '' || trim(round) == '\\\\N', toString(null()), trim(round)),",
+				"          circuitId = iif(trim(circuitId) == '' || trim(circuitId) == '\\\\N', toString(null()), trim(circuitId)),",
+				"          race_name = iif(trim(name) == '' || trim(name) == '\\\\N', toString(null()), trim(name)),",
+				"          date = iif(trim(date) == '' || trim(date) == '\\\\N', toString(null()), trim(date)),",
+				"          race_time_utc = iif(trim(time) == '' || trim(time) == '\\\\N', toString(null()), trim(time))) ~> derivedColumn1",
+				"derivedColumn1 derive(race_id = toInteger(raceId),",
+				"          season_year = toShort(year),",
+				"          round_number = toShort(round),",
+				"          circuit_id = toInteger(circuitId),",
+				"          race_date = toDate(date, 'yyyy-MM-dd')) ~> derivedColumn2",
+				"derivedColumn2 split(!isNull(race_id) && !isNull(season_year) && !isNull(round_number) && !isNull(circuit_id) && !isNull(race_name) && !isNull(race_date),",
+				"     disjoint: false) ~> split1@(validos, rechazados)",
+				"split1@validos aggregate(groupBy(race_id),",
+				"     season_year = first(season_year),",
+				"          round_number = first(round_number),",
+				"          circuit_id = first(circuit_id),",
+				"          race_name = first(race_name),",
+				"          race_date = first(race_date),",
+				"          race_time_utc = first(race_time_utc)) ~> aggregate1",
+				"aggregate1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_id as integer,",
+				"          season_year as integer,",
+				"          round_number as integer,",
+				"          circuit_id as integer,",
+				"          race_name as string,",
+				"          race_date as date,",
+				"          race_time_utc as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_id,",
+				"          season_year,",
+				"          round_number,",
+				"          circuit_id,",
+				"          race_name,",
+				"          race_date,",
+				"          race_time_utc",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}
