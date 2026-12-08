@@ -1,0 +1,102 @@
+{
+	"name": "df_silver_lap_times",
+	"properties": {
+		"folder": {
+			"name": "df_silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "dw_bronze_lap_times_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dw_silver_lap_times_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn1"
+				},
+				{
+					"name": "derivedColumn2"
+				},
+				{
+					"name": "split1"
+				},
+				{
+					"name": "aggregate1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          lap as string,",
+				"          position as string,",
+				"          time as string,",
+				"          milliseconds as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source1 derive(raceId = iif(trim(raceId) == '' || trim(raceId) == '\\\\N', toString(null()), trim(raceId)),",
+				"          driverId = iif(trim(driverId) == '' || trim(driverId) == '\\\\N', toString(null()), trim(driverId)),",
+				"          lap = iif(trim(lap) == '' || trim(lap) == '\\\\N', toString(null()), trim(lap)),",
+				"          position = iif(trim(position) == '' || trim(position) == '\\\\N', toString(null()), trim(position)),",
+				"          milliseconds = iif(trim(milliseconds) == '' || trim(milliseconds) == '\\\\N', toString(null()), trim(milliseconds))) ~> derivedColumn1",
+				"derivedColumn1 derive(race_id = toInteger(raceId),",
+				"          driver_id = toInteger(driverId),",
+				"          lap_number = toShort(lap),",
+				"          lap_position = toShort(position),",
+				"          lap_time_ms = toInteger(milliseconds),",
+				"          lap_time_sec = toDecimal(round(toDouble(toInteger(milliseconds)) / 1000.0, 3), 8, 3)) ~> derivedColumn2",
+				"derivedColumn2 split(!isNull(race_id) && !isNull(driver_id) && !isNull(lap_number) && lap_number >= 1 && !isNull(lap_position) && lap_position >= 1 && !isNull(lap_time_ms) && lap_time_ms > 0,",
+				"     disjoint: false) ~> split1@(validos, rechazados)",
+				"split1@validos aggregate(groupBy(race_id,",
+				"          driver_id,",
+				"          lap_number),",
+				"     lap_position = first(lap_position),",
+				"          lap_time_ms = first(lap_time_ms),",
+				"          lap_time_sec = first(lap_time_sec)) ~> aggregate1",
+				"aggregate1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          lap_number as integer,",
+				"          lap_position as integer,",
+				"          lap_time_ms as integer,",
+				"          lap_time_sec as decimal(8,3)",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_id,",
+				"          driver_id,",
+				"          lap_number,",
+				"          lap_position,",
+				"          lap_time_ms,",
+				"          lap_time_sec",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}
